@@ -1,6 +1,6 @@
 # Check two unlocked phones in Muse
 
-Paste each message separately. Reuse an existing Scrapeless connection if it already appears under Settings → Connectors → Connected.
+For the MCP route, use the [MCP prompts](mcp-phone-price-check.md). For the Web API route, paste each message separately. Reuse an existing Scrapeless connection if it already appears under Settings → Connectors → Connected.
 
 ## Connect
 

@@ -1,6 +1,6 @@
 # Inspect the requests locally
 
-The companion script uses the Python standard library. Use a current Python 3 release and run commands from the repository root. The local client saves candidate URLs and page bodies for inspection. Muse performs the cross-page assessment and writes the final report.
+The Web API companion script uses the Python standard library. Use a current Python 3 release and run commands from the repository root. The local client saves candidate URLs and page bodies for inspection. Muse performs the cross-page assessment and writes the final report.
 
 Try the included synthetic search response without an account or network access:
 
@@ -58,3 +58,22 @@ python3 -m unittest discover -s tests -v
 ```
 
 The tests exercise full-body retention, pending task recovery, spreadsheet-safe candidate text and HTTP errors without consuming API credits.
+
+## Inspect MCP tools locally
+
+Muse can run the [complete comparison in chat](../prompts/mcp-phone-price-check.md). For local inspection, use Python 3.11+ and the optional MCP SDK. Run these commands in Bash from the repository root. Use the key setup above if the environment variable is unset.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install 'mcp>=1.30,<2'
+python mcp_client.py --list --out runs/mcp-tools
+python mcp_client.py --query "Samsung Galaxy S25 128GB Navy factory unlocked" --out runs/mcp-galaxy
+python mcp_client.py --query "Google Pixel 9 128GB Obsidian factory unlocked" --out runs/mcp-pixel
+read -r -p "Matching public product URL from a search result: " PRODUCT_URL
+python mcp_client.py --url "$PRODUCT_URL" --out runs/mcp-page
+```
+
+Each invocation opens a Streamable HTTP session at `https://api.scrapeless.com/mcp` and saves the negotiated protocol and tool schemas in `tools.json`. Search and page calls save the full MCP tool result in `result.json` before checking for errors. Use a fresh output directory for each page or retry. Live tool calls can consume credits.
+
+Inspect the text blocks even after a successful call. An HTML error page can look like an ordinary tool response. The local commands collect evidence. The Muse prompts handle comparison and export.

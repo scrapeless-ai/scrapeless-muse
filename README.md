@@ -2,7 +2,7 @@
 
 # Use Scrapeless in Muse
 
-Connect Scrapeless to Muse to search the web and check what a page actually says. Start with a single webpage, then compare US smartphone listings and save a report and CSV in your Muse Library. You can run the entire workflow in chat.
+Connect Scrapeless to Muse to search the web and check what a page actually says. Start with a single webpage, then compare US smartphone listings and save a report and CSV in your Muse Library. Choose the Web API or [run the same comparison through the Model Context Protocol (MCP)](prompts/mcp-phone-price-check.md). Both routes start in Muse chat and use the same secure connector.
 
 **[Get $5 in free credits · No credit card required](https://app.scrapeless.com/passport/register?utm_source=github&utm_medium=referral&utm_campaign=scrapeless-muse&utm_content=repository-readme)**
 
@@ -15,7 +15,7 @@ Connect Scrapeless to Muse to search the web and check what a page actually says
 
 ## Connect Scrapeless to Muse
 
-Sign in to [Muse](https://muse.ai/). In the Scrapeless dashboard, open **Settings → API Key Management** and create or copy a key with access to Google Search and Web Unlocker. If Scrapeless already appears under **Settings → Connectors → Connected** in Muse, skip to the first request.
+Sign in to [Muse](https://muse.ai/). In the Scrapeless dashboard, open **Settings → API Key Management** and create or copy a key with access to Google Search and Web Unlocker. If Scrapeless already appears under **Settings → Connectors → Connected** in Muse, check that it authorizes the host and header below. You can then choose either method.
 
 Send this message in Muse.
 
@@ -26,7 +26,7 @@ Send the key only to that host in the x-api-token header. Wait for my approval.
 
 Choose **Connect**, check the host, enter the key in the secure field and select **Add**. Keep the key out of chat.
 
-## Run your first request
+## Method 1. Use the Web API
 
 In the same chat, ask Muse to read a page with a known title.
 
@@ -38,14 +38,14 @@ Report the endpoint you called, the HTTP status and the page title from the resp
 
 Check the request in Muse’s activity. Look for `/api/v2/unlocker/request`, **HTTP 200** and the title **Example Domain** in the returned HTML.
 
-## Available tools
+### Web API tools
 
 | Tool | When to use it | What to check |
 | --- | --- | --- |
 | Google Search (`scraper.google.search`) | Find pages by keyword. | Titles and URLs in `organic_results`. |
 | Web Unlocker (`unlocker.webunlocker`) | Read a specific URL. | The response status and the evidence in the page body. |
 
-## Worked example: compare smartphone prices
+### Compare smartphone prices with the Web API
 
 Send the following message in Muse. It requests two searches and up to six retailer pages.
 
@@ -70,9 +70,38 @@ In the December 9, 2026 Muse run, each phone search returned nine organic links.
 
 These are examples from that run. Retail prices and stock can change.
 
+## Method 2. Use the hosted MCP server
+
+Reuse the connector above. Muse runs an MCP client on its cloud computer and connects to the [Scrapeless MCP server](https://docs.scrapeless.com/en/docs/developer-tools/scrapeless-mcp/authentication-transports/?utm_source=github&utm_medium=referral&utm_campaign=scrapeless-muse&utm_content=repository-readme) over Streamable HTTP. You can start from chat without installing software locally.
+
+```text
+Use my existing Scrapeless connector only at https://api.scrapeless.com/mcp.
+Run a Python MCP client on your cloud computer. Initialize the session and list all tools.
+Check the schemas for google_search and scrape_html. Report the tool count and any errors in English.
+Keep credentials and session IDs private. Use MCP for every call.
+```
+
+Then follow the [two-phone MCP prompts](prompts/mcp-phone-price-check.md) to collect page evidence and export the English report and CSV. The [optional Python client](examples/python.md#inspect-mcp-tools-locally) lets you inspect the same tools locally.
+
+| MCP method or tool | Input | What to inspect |
+| --- | --- | --- |
+| `tools/list` | Follow the returned cursor, if present | Current names and input schemas |
+| `google_search` via `tools/call` | `q`, `gl`, `hl` | Search result links and any embedded errors |
+| `scrape_html` via `tools/call` | `url` | Page identity, selected variant, seller, stock and purchase terms |
+
+### MCP results
+
+On December 10, 2026, Muse discovered 25 tools. The first Galaxy search returned an internal polling error inside an HTTP 200 response. A retry returned nine links. The Pixel search returned ten. A Best Buy URL identified an HP laptop, so we excluded it and checked additional Galaxy listings.
+
+Six search calls and eight page attempts yielded no verified qualifying offers. The $482 Galaxy was refurbished. The $599 Pixel listing did not confirm factory unlock. The CSV covers all eight page attempts and four search calls. The two successful model searches are summarized above.
+
+The [sample CSV](examples/mcp-phone-audit.csv) records the dated checks. Read the decision and reason alongside each observed price.
+
 ## Optional Python examples
 
-To inspect API responses independently, run this offline example from the repository root. It uses the Python 3 standard library and requires no key.
+For MCP discovery, search and page retrieval, see the [local MCP client](examples/python.md#inspect-mcp-tools-locally).
+
+To inspect Web API responses independently, run this offline example from the repository root. It uses the Python 3 standard library and requires no key.
 
 ```sh
 python3 scrapeless.py replay examples/search.synthetic.json --out runs/offline
@@ -86,7 +115,8 @@ Expect one synthetic row with the columns `title` and `source_url`. The local sc
 | Symptom | What to do |
 | --- | --- |
 | Authentication fails | Check the connector host, the `x-api-token` header and the permissions on your key. |
-| Search returns HTTP 201 | Save `taskId` and use GET on `/api/v1/scraper/result/{taskId}`. If the wait expires, resume with the same ID. |
+| MCP returns HTTP 200 but the result is unusable | Check the tool content for an embedded error, then verify the URL, page identity and selected variant. Keep failed attempts in the report. |
+| Web API search returns HTTP 201 | Save `taskId` and use GET on `/api/v1/scraper/result/{taskId}`. If the wait expires, resume with the same ID. |
 | A retailer returns HTTP 400 or times out | Check the URL and error details. Record the failure and try another listing. Leave the price blank if only the search snippet provides it. |
 | A large response fails to parse | Save and parse the complete body. Truncate only the log preview. |
 | The local output directory already exists | Use a fresh path for `--out` to preserve earlier results. |
